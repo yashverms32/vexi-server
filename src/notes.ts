@@ -362,9 +362,13 @@ export class NotesStore {
   }
 
   async read(repoName: string, path: string, part = 1): Promise<z.infer<typeof noteReadShape>> {
-    const repo = this.repos.find((repo) => shortName(repo.fullName).toLowerCase() === repoName.toLowerCase());
+    // People say "Tech Dev" for Tech-Dev, so accept a loose match when it fits only one repo.
+    const loose = (name: string) => name.toLowerCase().replace(/[\s._-]+/g, "");
+    const close = this.repos.filter((repo) => loose(shortName(repo.fullName)) === loose(repoName));
+    const repo = this.repos.find((repo) => shortName(repo.fullName).toLowerCase() === repoName.toLowerCase()) ??
+      (close.length === 1 ? close[0] : undefined);
     if (!repo) {
-      return { summary: NOT_FOUND, repo: null, note: null };
+      return { summary: `There is no repo with that name. Use one of these: ${this.repoNames.join(", ")}.`, repo: null, note: null };
     }
     await this.refresh(repo);
     const status = this.status(repo);

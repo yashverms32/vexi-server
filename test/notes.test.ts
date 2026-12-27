@@ -232,6 +232,19 @@ test("read parts join exactly, including line breaks, long lines and Unicode", a
   for (const path of ["../Big.md", "./Big.md", "/Big.md", "folder/../Big.md", "%2e%2e/Big.md", "https://evil.test/Big.md", "missing.md"]) {
     assert.match((await fake.store.read("planning", path)).summary, /no such note/);
   }
-  assert.match((await fake.store.read("unknown", "Big.md")).summary, /no such note/);
+  assert.match((await fake.store.read("unknown", "Big.md")).summary, /Use one of these: planning, workspace\./);
   assert.equal(fake.requests.length, count);
+});
+
+test("a repo name said aloud finds its repo, but never a guess between two", async () => {
+  const store = new NotesStore({ ...config, repos: ["sample/Tech-Dev", "sample/my_app", "sample/my-app"] }, {
+    fetchFn: async (input) => String(input).includes("/trees/")
+      ? Response.json({ truncated: false, tree: [{ path: "TODAY.md", mode: "100644", type: "blob", size: 5, sha: shaFor("today") }] })
+      : Response.json({ encoding: "base64", content: Buffer.from("today").toString("base64") }),
+  });
+  for (const name of ["Tech Dev", "tech dev", "TechDev", "Tech-Dev"]) assert.equal((await store.read(name, "TODAY.md")).repo?.repo, "Tech-Dev");
+  assert.equal((await store.read("my-app", "TODAY.md")).repo?.repo, "my-app");
+  const unsure = await store.read("my app", "TODAY.md");
+  assert.equal(unsure.note, null);
+  assert.match(unsure.summary, /Use one of these: Tech-Dev, my_app, my-app\./);
 });
