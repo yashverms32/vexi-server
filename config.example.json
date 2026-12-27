@@ -1,0 +1,38 @@
+{
+  "services": {
+    "name": "Atlas",
+    "about": "the club's web server",
+    "list": [
+      {
+        "name": "Website",
+        "url": "https://example.org/",
+        "expectStatus": 200
+      },
+      {
+        "name": "API",
+        "url": "https://api.example.org/health",
+        "expectJson": {
+          "status": "ok",
+          "database": "ok",
+          "archive.status": "ok"
+        }
+      },
+      {
+        "name": "Docs",
+        "url": "https://docs.example.org/",
+        "expectStatus": 302,
+        "behindLogin": true
+      }
+    ]
+  },
+  "homeServer": {
+    "name": "Orion"
+  },
+  "notes": {
+    "about": "plans, projects, priorities and decisions",
+    "startWith": "TODAY.md in planning",
+    "blockedFiles": [
+      "secrets.md"
+    ]
+  }
+}

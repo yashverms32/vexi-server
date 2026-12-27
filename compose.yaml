@@ -1,0 +1,67 @@
+# Both containers run the same image with everything they don't need taken away.
+x-vexi: &vexi
+  build: .
+  image: vexi
+  restart: unless-stopped
+  read_only: true
+  cap_drop: [ALL]
+  security_opt: ["no-new-privileges:true"]
+  mem_limit: 256m
+  pids_limit: 100
+  # Read the private settings without allowing changes.
+  volumes:
+    - ./config:/app/config:ro
+  logging:
+    options: { max-size: "10m", max-file: "3" }
+
+services:
+  # For your own devices. It has no sign-in, so it is never on the tunnel's network.
+  vexi:
+    <<: *vexi
+    container_name: vexi
+    # 127.0.0.1 keeps this off the home network. Tailscale passes requests to it.
+    ports:
+      - "127.0.0.1:3000:3000"
+    environment:
+      MODE: private
+      # The Tailscale name you open Vexi with. Set it in .env on the home server.
+      ALLOWED_HOSTS: ${ALLOWED_HOSTS:?set ALLOWED_HOSTS in .env}
+      # Optional. Leave both empty in .env and the home server tool is left out.
+      PROXMOX_URL: ${PROXMOX_URL:-}
+      PROXMOX_TOKEN: ${PROXMOX_TOKEN:-}
+
+  # For Claude, through Cloudflare. It refuses to start without the sign-in settings,
+  # and only runs when .env has COMPOSE_PROFILES=public.
+  # To cut it off at once: docker stop vexi-public
+  vexi-public:
+    <<: *vexi
+    container_name: vexi-public
+    profiles: [public]
+    networks: [public, app]
+    environment:
+      MODE: public
+      PUBLIC_HOST: ${PUBLIC_HOST:-}
+      ACCESS_TEAM_DOMAIN: ${ACCESS_TEAM_DOMAIN:-}
+      ACCESS_AUD: ${ACCESS_AUD:-}
+      ACCESS_EMAILS: ${ACCESS_EMAILS:-}
+      PROXMOX_URL: ${PROXMOX_URL:-}
+      PROXMOX_TOKEN: ${PROXMOX_TOKEN:-}
+      # Only the public copy gets the notes key because the private copy has no sign-in.
+      NOTES_REPOS: ${NOTES_REPOS:-}
+      NOTES_GITHUB_TOKEN: ${NOTES_GITHUB_TOKEN:-}
+      SAVE_REPO: ${SAVE_REPO:-}
+      SAVE_GITHUB_TOKEN: ${SAVE_GITHUB_TOKEN:-}
+      NOTES_TIME_ZONE: ${NOTES_TIME_ZONE:-America/New_York}
+      # Optional Claude routine start, only after an instruction is saved.
+      DISPATCH_URL: ${DISPATCH_URL:-}
+      DISPATCH_TOKEN: ${DISPATCH_TOKEN:-}
+      # Optional. The hash of the voice app's key. Empty means the app can't connect.
+      APP_KEY_SHA256: ${APP_KEY_SHA256:-}
+
+networks:
+  # Only the public Vexi and the Cloudflare tunnel join this one.
+  public:
+    name: vexi-public
+  # The voice app joins this one, so it never shares a network with the tunnel.
+  app:
+    name: vexi-app
